@@ -1,0 +1,97 @@
+# CI for langchain-nextjs-template
+#
+# Every step runs inside the pinned node:22 Docker image because the hosted
+# agents are not guaranteed to carry the Node version the project needs
+# (package.json engines: ">=22"; README integration tests need Node 22.6+).
+# Yarn is invoked through the version pinned and vendored by the repo
+# (.yarn/releases/yarn-3.5.1.cjs, packageManager: yarn@3.5.1), so no global
+# package manager setup is required.
+#
+# Dependency downloads (node_modules + yarn's .yarn/cache) are cached via the
+# hosted-agent cache so parallel steps and later builds can reuse them.
+
+steps:
+  - label: ":test_tube: Integration tests"
+    key: "tests"
+    command: |
+      node .yarn/releases/yarn-3.5.1.cjs install --immutable
+      node --experimental-strip-types --test utils/integrations.test.mjs
+    timeout_in_minutes: 20
+    agents:
+      queue: "linux-small"
+    plugins:
+      - docker#v5.12.0:
+          image: "node:22"
+    cache:
+      name: "yarn-deps"
+      paths:
+        - "node_modules"
+        - ".yarn/cache"
+
+  - label: ":nextjs: Build"
+    key: "build"
+    command: |
+      node .yarn/releases/yarn-3.5.1.cjs install --immutable
+      node .yarn/releases/yarn-3.5.1.cjs build
+    timeout_in_minutes: 30
+    agents:
+      queue: "linux-medium"
+    plugins:
+      - docker#v5.12.0:
+          image: "node:22"
+    cache:
+      name: "yarn-deps"
+      paths:
+        - "node_modules"
+        - ".yarn/cache"
+
+  - label: ":typescript: Type check"
+    key: "typecheck"
+    command: |
+      node .yarn/releases/yarn-3.5.1.cjs install --immutable
+      node .yarn/releases/yarn-3.5.1.cjs exec tsc --noEmit
+    timeout_in_minutes: 20
+    agents:
+      queue: "linux-small"
+    plugins:
+      - docker#v5.12.0:
+          image: "node:22"
+    cache:
+      name: "yarn-deps"
+      paths:
+        - "node_modules"
+        - ".yarn/cache"
+
+  - label: ":eslint: Lint"
+    key: "lint"
+    command: |
+      node .yarn/releases/yarn-3.5.1.cjs install --immutable
+      node .yarn/releases/yarn-3.5.1.cjs lint
+    timeout_in_minutes: 20
+    agents:
+      queue: "linux-small"
+    plugins:
+      - docker#v5.12.0:
+          image: "node:22"
+    cache:
+      name: "yarn-deps"
+      paths:
+        - "node_modules"
+        - ".yarn/cache"
+
+  - label: ":prettier: Format check"
+    key: "format"
+    command: |
+      node .yarn/releases/yarn-3.5.1.cjs install --immutable
+      node .yarn/releases/yarn-3.5.1.cjs exec prettier --check "app"
+    timeout_in_minutes: 20
+    agents:
+      queue: "linux-small"
+    plugins:
+      - docker#v5.12.0:
+          image: "node:22"
+    cache:
+      name: "yarn-deps"
+      paths:
+        - "node_modules"
+        - ".yarn/cache"
